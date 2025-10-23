@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Login — Tax Return System</title>
+  <link rel="stylesheet" href="Log in.css">
+  <script>
+    // Admin static credentials
+    const ADMIN_EMAIL = "admin@taxteams.com";
+    const ADMIN_PASSWORD = "Thankyou@2025";
+
+    function logActivity(action, details = "") {
+      const logs = JSON.parse(localStorage.getItem("siteLogs") || "[]");
+      logs.push({
+        action,
+        details,
+        user: localStorage.getItem("activeUser") || "Guest",
+        time: new Date().toLocaleString()
+      });
+      localStorage.setItem("siteLogs", JSON.stringify(logs));
+    }
+
+    function redirectUser() {
+      const clientName = document.getElementById("loginClientName").value.trim();
+      const email = document.getElementById("loginEmail").value.trim();
+      const password = document.getElementById("loginPassword").value.trim();
+      const role = document.getElementById("loginRole").value;
+      const remember = document.getElementById("rememberMe").checked;
+
+      if (!email || !password || !role) {
+        alert("⚠️ Please fill in all fields before signing in.");
+        return;
+      }
+
+      // Admin sign-in must match the fixed credentials
+      if (role === "admin") {
+        if (email !== ADMIN_EMAIL || password !== ADMIN_PASSWORD) {
+          alert("❌ Invalid admin credentials. Only the designated admin may sign in.");
+          logActivity("failed_admin_login", `${email} attempted admin login`);
+          return;
+        }
+
+        // Save session for admin
+        if (remember) {
+          localStorage.setItem("activeUser", email);
+        } else {
+          sessionStorage.setItem("activeUser", email);
+        }
+
+        logActivity("login", `${email} logged in as admin`);
+        // Redirect to admin page with email query param
+        window.location.href = "admin.html?email=" + encodeURIComponent(email);
+        return;
+      }
+
+      // Client sign-in flow (authenticate from localStorage users)
+      const users = JSON.parse(localStorage.getItem("users") || "[]");
+      const user = users.find(u => u.email === email && u.password === password);
+
+      if (!user) {
+        alert("❌ Invalid email or password. Please register first.");
+        logActivity("failed_login", `${email} failed to log in`);
+        return;
+      }
+
+      if (user.role !== "client") {
+        // If stored user is not client (and they tried to login as client), block it
+        alert("❌ Role mismatch. This account is not a client account.");
+        logActivity("failed_role_mismatch", `${email} role mismatch: tried ${role} but registered as ${user.role}`);
+        return;
+      }
+
+      // Save session for client
+      if (remember) {
+        localStorage.setItem("activeUser", email);
+      } else {
+        sessionStorage.setItem("activeUser", email);
+      }
+
+      logActivity("login", `${email} logged in as client`);
+
+      // Pass client info (including clientID if present) to client page
+      const clientID = user.clientID || "";
+      const params = new URLSearchParams({ email, clientID });
+      window.location.href = "client.html?" + params.toString();
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const rememberedUser = localStorage.getItem("activeUser");
+      if (!rememberedUser) return;
+
+      // If rememberedUser is admin, go to admin page; otherwise client page
+      if (rememberedUser === ADMIN_EMAIL) {
+        window.location.href = "admin.html?email=" + encodeURIComponent(rememberedUser);
+      } else {
+        window.location.href = "client.html?email=" + encodeURIComponent(rememberedUser);
+      }
+    });
+  </script>
+</head>
+<body style="background:#0b1a3c; display:flex; justify-content:center; align-items:center; min-height:100vh; margin:0;">
+  <div class="card center-card" style="background:#152a53; padding:2rem; border-radius:10px; width:100%; max-width:400px; box-shadow:0 8px 20px rgba(0,0,0,0.4); color:white;">
+    <h1 style="text-align:center; margin-bottom:10px;">Tax Return System Portal</h1>
+    <p style="text-align:center; margin-bottom:20px; color:#b0b0b0;">Sign in to your account</p>
+    
+    <div class="form-group" style="margin-bottom:15px; text-align:left;">
+      <label for="loginClientName">Client Name</label>
+      <input type="text" id="loginClientName" placeholder="Client Name (optional for admin)" 
+             style="width:100%; padding:10px; border-radius:6px; border:none; background:#203a6e; color:white; margin-top:5px;">
+    </div>
+
+    <div class="form-group" style="margin-bottom:15px; text-align:left;">
+      <label for="loginEmail">Email</label>
+      <input type="email" id="loginEmail" placeholder="you@company.com" required 
+             style="width:100%; padding:10px; border-radius:6px; border:none; background:#203a6e; color:white; margin-top:5px;">
+    </div>
+
+    <div class="form-group" style="margin-bottom:15px; text-align:left;">
+      <label for="loginPassword">Password</label>
+      <input type="password" id="loginPassword" placeholder="Password" required 
+             style="width:100%; padding:10px; border-radius:6px; border:none; background:#203a6e; color:white; margin-top:5px;">
+    </div>
+
+    <div class="form-group" style="margin-bottom:15px; text-align:left;">
+      <label for="loginRole">Login as</label>
+      <select id="loginRole" required 
+              style="width:100%; padding:10px; border-radius:6px; border:none; background:#203a6e; color:white; margin-top:5px;">
+        <option value="client">Client</option>
+        <option value="admin">Admin</option>
+      </select>
+    </div>
+
+    <!-- ✅ Remember Me aligned left -->
+    <div class="form-group" style="margin-bottom:15px; text-align:left;">
+      <label>
+        <input type="checkbox" id="rememberMe"> Remember Me
+      </label>
+    </div>
+
+    <!-- Button -->
+    <button type="button" class="btn" onclick="redirectUser()" 
+      style="width:100%; padding:12px; background:linear-gradient(90deg,#007bff,#0056b3); color:white; border:none; border-radius:6px; cursor:pointer; font-size:16px;">
+      Sign in
+    </button>
+
+    <div class="register-link" style="text-align:center; margin-top:15px;">
+      Don’t have an account? <a href="register.html" style="color:#ff66b3; text-decoration:none;">Register</a>
+    </div>
+  </div>
+</body>
+</html>
